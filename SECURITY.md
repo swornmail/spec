@@ -21,8 +21,13 @@ volumetric abuse of DNS that the spec's lookup budgets already document.
 ## Supported versions
 
 Pre-release (0.x): only the latest published version of each component
-receives fixes. The protocol wire format is not yet frozen; breaking
-security fixes may change it prior to v1.
+receives fixes. The `-01` wire format is frozen: token bytes and the record
+format do not change, and published test vector cases stay byte-identical
+as new ones are added. Security and interoperability fixes can still change
+what verifiers accept within `-01`, as the strict Ed25519 checks did; see
+`CHANGELOG.md`. A security fix that needs an incompatible change remains
+possible before v1, and would ship as a new wire-format revision rather
+than as a change to `-01`.
 
 ## No bounty program yet
 
