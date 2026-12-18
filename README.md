@@ -53,7 +53,7 @@ sed 's/^docname: draft-kafedzhy-swornmail-01$/docname: draft-kafedzhy-swornmail-
   kramdown-rfc > submission/draft-kafedzhy-swornmail-00.xml
 ```
 
-Rebuild it on the day you submit — the toolchain stamps the build date into
+Rebuild it on the day you submit: the toolchain stamps the build date into
 the document.
 
 Implementations verifying against the shared vectors:
