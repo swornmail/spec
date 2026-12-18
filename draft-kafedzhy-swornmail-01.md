@@ -456,8 +456,10 @@ while every CBOR integer is a valid key, however wide, and is ignored
 when it names no defined key. The value of a defined key is of its
 CDDL type: a tagged value, a bignum (tag 2 or 3), null, a simple
 value, or an array is not a `tstr`, `bstr`, or `uint`. Verifiers MUST reject a token that breaks any of
-these rules as malformed (`permerror`). Only the value of an unknown
-key, which is `any`, may be tagged. A `uint` runs to 2^64 - 1, so an
+these rules as malformed (`permerror`). The self-described CBOR tag
+(55799, {{RFC8949}} Section 3.4.6) is a tag like any other here: a map,
+key, value, or header label that carries it is a tagged item. Only the
+value of an unknown key, which is `any`, may be tagged. A `uint` runs to 2^64 - 1, so an
 `iat` or `exp` of 2^63 or more is a time far in the future, not a
 malformed value.
 
