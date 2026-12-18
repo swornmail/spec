@@ -6,9 +6,9 @@ Changes to the specification and to `test-vectors/v1.json`. The `-01` wire forma
 
 The earlier `-00` source was removed, along with `test-vectors/v0.json`,
 rather than kept alongside the current revision. Its security considerations
-asserted properties this protocol does not have — that DNS spoofing without
+asserted properties this protocol does not have: that DNS spoofing without
 DNSSEC could not impersonate an operator, that key theft alone was
-non-exploitable, and that replay was confined to one reputation unit — and it
+non-exploitable, and that replay was confined to one reputation unit. It also
 predated policy authorization entirely. A superseded revision sitting in a
 public repository is a document someone implements from, and vectors for a
 format no implementation targets are a trap for whoever finds them first.
@@ -36,11 +36,11 @@ existed before it, so the wire format is unaffected and no published token
 is invalidated. These classes of *record* that earlier `-01` implementations
 accepted are now malformed:
 
-- a policy `u=` coarser than any prefix in the same record's `p=` — a
+- a policy `u=` coarser than any prefix in the same record's `p=`, since a
   reputation unit may not extend into space the operator did not attest
-- `rua=` values outside a conservative ASCII `mailto:<dot-atom>@<domain>` —
-  no quoted local parts, URI parameters, or additional recipients
-- any octet outside printable US-ASCII (0x20–0x7E) and HTAB (0x09) anywhere
+- `rua=` values outside a conservative ASCII `mailto:<dot-atom>@<domain>`,
+  meaning no quoted local parts, URI parameters, or additional recipients
+- any octet outside printable US-ASCII (0x20 to 0x7E) and HTAB (0x09) anywhere
   in a record
 - a key record whose `pk=` is 32 octets but not an Ed25519 curve point. The
   Go reference used to accept it and fail every signature (`fail`), while

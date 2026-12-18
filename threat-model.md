@@ -20,13 +20,13 @@ compromised log operators; abusive attestors (protocol-compliant attackers).
    unattested-IPv6 treatment. The protocol can only add signal, never new
    failure modes for non-participants.
 2. **Policy and IP binding**: a valid signature is necessary but not
-   sufficient — the token prefix must be covered by the operator's separate
+   sufficient: the token prefix must be covered by the operator's separate
    policy record, and the connection must originate inside the token prefix.
    Key theft alone cannot authorize unrelated space (contrast DKIM).
 3. **Replay indifference** (Mode 2): tokens expire ≤24h and replay is only
    possible from inside the signed prefix. Every replay therefore remains
-   attributable to the same claimant domain and to an observed unit — the
-   source /64 the connection actually came from — so verifiers need no
+   attributable to the same claimant domain and to an observed unit (the
+   source /64 the connection came from), so verifiers need no
    mandatory anti-replay state for reputation use. Replay does **not** license
    widening: rolling abuse up from the observed unit to the whole signed
    prefix requires the independent control evidence of invariant 4, because a
@@ -54,10 +54,10 @@ compromised log operators; abusive attestors (protocol-compliant attackers).
 | Log flooding / equivocation / recon | Submission requires DNS proof of control; CT-style signed tree heads + gossip + independent monitors; publication at /48 coarseness limits topology disclosure (comparable data already public via SPF/rDNS) |
 | Shared-hosting tenant claims the provider aggregate | A pass proves only that this connection came from inside the signed prefix, not that the claimant controls all of it. Without independent prefix-control evidence, receivers MUST clamp consequences to the claimant domain and source /64 (or finer), regardless of a broader `u=`; they MUST NOT poison the provider domain, neighboring /64s, or an IP-only aggregate |
 | Attestation squatting (attesting space one doesn't control) | No reputation benefit by construction: receivers bind reputation only to verified traffic from the source /64 (or finer) and the claimant domain. Logs SHOULD require/record proof of broader prefix control (reverse-tree challenge, provider authorization, or applicable routing evidence) and flag uncorroborated claims |
-| Overlapping attestations (provider /48 vs tenant /56) | Longest-prefix precedence when selecting which attestation applies — not a licence to key reputation above the observed unit. Cross-domain overlap legitimate but surfaced by log monitors. A policy unit must be at least as specific as every enumerated prefix and no longer than /64 |
+| Overlapping attestations (provider /48 vs tenant /56) | Longest-prefix precedence when selecting which attestation applies, not a licence to key reputation above the observed unit. Cross-domain overlap legitimate but surfaced by log monitors. A policy unit must be at least as specific as every enumerated prefix and no longer than /64 |
 | Mode-1 reputation laundering by a delegated tenant | A provider enumerating a broad prefix accepts accountability for every address within it, including reverse-DNS-delegated sub-allocations. Mitigation: operators delegating reverse DNS SHOULD enumerate only sub-prefixes they operate, or use Mode 2 (per-prefix signed consent). Mode 1 is experimental and SHOULD be weighted low |
 | Verifier as DNS oracle (attacker tokens naming arbitrary domains) | All local checks run before DNS; policy authorization runs before the key fetch; negative caching and per-source/per-domain limits bound the remaining policy lookups |
-| Spoofed inbound `sworn=` Authentication-Results | Border MTAs MUST strip/rename AR fields claiming their own authserv-id (RFC 8601 §5) — standard AR trust-boundary rule, restated because reputation feeds consume these headers |
+| Spoofed inbound `sworn=` Authentication-Results | Border MTAs MUST strip/rename AR fields claiming their own authserv-id (RFC 8601 §5): the standard AR trust-boundary rule, restated because reputation feeds consume these headers |
 | Signature cross-protocol confusion | Keys are protocol-dedicated; COSE protected content-type `application/sworn-token+cbor` is signed, domain-separating tokens from any other COSE use of the key |
 
 ## Residual risks (documented, accepted for v1)
