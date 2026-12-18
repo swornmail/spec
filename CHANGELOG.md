@@ -24,7 +24,8 @@ accepted are now malformed:
   reputation unit may not extend into space the operator did not attest
 - `rua=` values outside a conservative ASCII `mailto:<dot-atom>@<domain>` —
   no quoted local parts, URI parameters, or additional recipients
-- any octet outside printable US-ASCII (0x20–0x7E) anywhere in a record
+- any octet outside printable US-ASCII (0x20–0x7E) and HTAB (0x09) anywhere
+  in a record
 - a key record whose `pk=` is 32 octets but not an Ed25519 curve point. The
   Go reference used to accept it and fail every signature (`fail`), while
   Rust rejected the record (`permerror`). Both now reject it, and record case
