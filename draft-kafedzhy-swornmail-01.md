@@ -33,8 +33,11 @@ normative:
   RFC8174:
   RFC8552:
   RFC8601:
+  RFC8610:
   RFC8949:
   RFC9052:
+  RFC9053:
+  RFC9864:
 informative:
   RFC5518:
   RFC6698:
@@ -164,8 +167,16 @@ exactly one key and rotation never bloats a response:
 
 Tags: `v` (version, REQUIRED, "SWORN1", MUST be first); `k` (algorithm
 identifier from the registry in {{iana}}, REQUIRED); `pk` (public key,
-base64 per {{RFC4648}} Section 4 with padding, REQUIRED). The selector
-appears only in the QNAME; there is no `s=` tag.
+base64 per {{RFC4648}} Section 4 with padding, in the canonical form of
+{{RFC4648}} Section 3.5, REQUIRED; a value whose unused final bits are
+not zero makes the record malformed). For `k=ed25519`, `pk` MUST be 32
+octets that decode to a point on the curve; any other value makes the
+record malformed (`permerror`), so the publishing operator sees the
+error instead of every signature failing. Verifiers MUST accept the
+two non-canonical point encodings that {{RFC8032}} rejects (a
+y-coordinate of p or more, and x = 0 with the sign bit set), so that
+verifiers agree on which records parse. The selector appears only in
+the QNAME; there is no `s=` tag.
 
 Keys published in `_sworn` records MUST be dedicated to SwornMail and
 MUST NOT be reused for any other protocol; the token's content-type
@@ -196,7 +207,15 @@ both modes. A policy with no `p` value authorizes no Mode-2 token.
 
 Tag names are case-sensitive lowercase. The `v` tag MUST be first. A
 record containing the same tag name more than once MUST be treated as
-malformed.
+malformed. Every tag has a non-empty name; a tag with an empty name
+(`=x`) makes the record malformed.
+
+Numbers are digits only, with no sign and no leading zero: `u=+64`,
+`u=064`, and a prefix length written `/048` each make the record
+malformed. An IPv4 address embedded in an IPv6 address in a record
+MUST be at the end of that address; one embedded anywhere else makes
+the record malformed. Uppercase hexadecimal digits and uncompressed
+addresses remain valid.
 
 A record MUST consist entirely of printable US-ASCII, octets 0x20
 through 0x7E, together with HTAB (0x09); a record containing any other
@@ -376,7 +395,11 @@ exclusively from the protected header:
 - `alg` (label 1): the COSE algorithm. The verifier MUST determine the
   expected algorithm from the key record's `k=` tag and MUST reject a
   token whose `alg` does not correspond to it; the token's `alg` MUST
-  NOT be used to select the verification algorithm.
+  NOT be used to select the verification algorithm. Two values
+  correspond to `k=ed25519`: `Ed25519` (-19) {{RFC9864}} and the
+  polymorphic `EdDSA` (-8) {{RFC9053}}, which {{RFC9864}} deprecates.
+  Verifiers MUST accept both. Verifiers built before -19 was accepted
+  reject it, so signers that need to reach them emit -8.
 - `content type` (label 3): the text string
   `application/sworn-token+cbor`. Verifiers MUST reject tokens whose
   content type is absent or different (`permerror`).
@@ -424,6 +447,26 @@ sworn-payload = {
 }
 ~~~
 
+The CDDL ({{RFC8610}}) types are those of the CBOR major type of each
+encoded item ({{RFC8949}} Section 3.1), not what a lenient decoder
+makes of it. The
+payload is a map, not a tagged map. A key is an integer: a tagged
+integer or a bignum is not one and cannot stand in for a defined key,
+while every CBOR integer is a valid key, however wide, and is ignored
+when it names no defined key. The value of a defined key is of its
+CDDL type: a tagged value, a bignum (tag 2 or 3), null, a simple
+value, or an array is not a `tstr`, `bstr`, or `uint`. Verifiers MUST reject a token that breaks any of
+these rules as malformed (`permerror`). Only the value of an unknown
+key, which is `any`, may be tagged. A `uint` runs to 2^64 - 1, so an
+`iat` or `exp` of 2^63 or more is a time far in the future, not a
+malformed value.
+
+A COSE header label is an integer or a text string ({{RFC9052}}
+Section 3), and `alg`, content type, and `kid` are an integer, a text
+string, and a byte string. Verifiers MUST reject a token in which a
+tagged value or a bignum stands in for a header label or for one of
+these three values.
+
 Signers MUST use deterministic encoding; because the signature binds
 the exact payload octets, verifiers are NOT required to reject a
 well-formed but non-deterministic encoding (indefinite-length,
@@ -440,8 +483,17 @@ possession as tenant authentication (see {{security}}). Per-tenant
 accountability therefore requires a dedicated prefix (e.g. a /64) per
 tenant.
 
-Signature algorithm: Ed25519 {{RFC8032}} for `k=ed25519`. Token size
-with classical signatures SHOULD NOT exceed 512 octets. Senders SHOULD
+Signature algorithm: Ed25519 {{RFC8032}} for `k=ed25519`. A verifier
+MUST treat as a signature failure (`fail`) a token whose public key or
+signature `R` component is a point of small order. Under the identity
+key, `R` = identity and `S` = 0 satisfy the cofactorless verification
+equation for every message, so a domain that published such a key
+would in effect have published its private key.
+
+Token size with classical signatures SHOULD NOT exceed 512 octets. A
+token longer than 3072 octets is malformed (`permerror`), and
+verifiers MUST reject it before any CBOR decoding; the longest SWORN
+command line ({{xsworn}}) carries at most 3066 octets of token. Senders SHOULD
 issue tokens with lifetimes of one hour or less; the 86400-second cap
 is a hard limit, not a target. Short lifetimes bound the replay window
 available to an attacker who temporarily controls routing for the
@@ -452,8 +504,9 @@ attested prefix ({{security}}).
 Stateless. All of the following checks MUST pass for `sworn=pass`
 (subject to the `t=y` reporting override in {{testing}}):
 
-1. Parse: tagged COSE_Sign1; protected-header requirements ({{token}});
-   payload key requirements and CDDL; prefix canonicality and range,
+1. Parse: the token size bound, tagged COSE_Sign1, and
+   protected-header requirements ({{token}}); payload key requirements
+   and CDDL; prefix canonicality and range,
    and source-address eligibility ({{canon}}).
 2. All remaining local checks: validity bounds on the raw payload
    values (`exp > iat` and `exp - iat <= 86400`); current time within
@@ -786,10 +839,11 @@ off-prefix, tampered signature). Each token is given in base64url
 (the wire encoding), base64-standard, and hex. Each case carries a
 `spec_section` field; cases whose reason-code order the document leaves
 unspecified carry `expect_any` (a set of conforming reasons) rather
-than a single `expect`. The Go reference implementation verifies
-against this file; a Rust verifier is in progress and is intended to
-verify against the same file, which is the cross-implementation freeze
-gate.
+than a single `expect`. Cases appended within `-01`, recorded in the
+repository's `CHANGELOG.md`, cover the record, `alg`, Ed25519, size,
+and CBOR type rules above. The Go reference implementation and an
+independent Rust verifier both verify against this file, which is the
+cross-implementation freeze gate.
 
 # Changes from -00 {#changes}
 

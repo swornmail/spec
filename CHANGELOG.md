@@ -14,6 +14,22 @@ public repository is a document someone implements from, and vectors for a
 format no implementation targets are a trap for whoever finds them first.
 Both remain in git history.
 
+**Policy authorization.** Added within `-01`, after the first `v1.json`
+was published. A Mode-2 token now needs a covering policy: the verifier
+fetches `_prefixes._sworn.<operator domain>` before the key, the token
+prefix must be the same as or a subnet of one of the first 64 policy
+prefixes, and the token `unit` must equal the policy `u=`. No policy
+record yields `none`; an unauthorized prefix or a unit mismatch yields
+`permerror`, and no key query is made. A stolen key therefore cannot
+attest space the operator never enumerated, and a syntactically valid
+token cannot steer a key query. Verifiers also expose the *observed
+unit*, the connecting source masked to /64, and report it as
+`policy.observed`. It is derived from the connection, never from the
+token or the policy, so a claimant's broader `u=` cannot widen where
+reputation lands. The ten authorization cases in `test-vectors/v1.json`
+were added with it. Token bytes are unchanged and every earlier case
+reproduces byte-identically.
+
 **Record acceptance tightened within `-01`.** Token bytes are unchanged and
 `test-vectors/v1.json` still reproduces byte-identically for every case that
 existed before it, so the wire format is unaffected and no published token
@@ -33,8 +49,7 @@ accepted are now malformed:
   non-canonical point encodings RFC 8032 rejects (y of p or more, and x = 0
   with the sign bit set); two more record cases pin that, so an
   implementation that rejects them shows up as a divergence
-- numbers that aren't plain digits, now that the revision being prepared for
-  submission has an ABNF: `u=`
+- numbers that aren't plain digits: `u=`
   and prefix lengths are digits only, with no sign and no leading zero
   (`u=+64`, `u=064` and `p=…/048` were each read differently by at least
   one parser); a tag with an empty name (`=x`, which Rust rejected and Go and
@@ -62,9 +77,8 @@ ES256 label over an Ed25519 signature); every earlier case is byte-identical.
 Signers keep emitting -8 for now: verifiers built before this change,
 including Rust crate `0.2.0`, reject -19.
 
-**Strict Ed25519 verification.** The revision being submitted requires
-verifiers to treat a small-order public key or signature `R` as a signature
-failure. Under the identity key, `R` = identity and `S` = 0 verify for every
+**Strict Ed25519 verification.** Verifiers treat a small-order public
+key or signature `R` as a signature failure. Under the identity key, `R` = identity and `S` = 0 verify for every
 message with the cofactorless equation, so a domain that published such a
 key would in effect have published its private key. The Go reference
 accepted that forgery; the Rust verifier never did. Three cases were
@@ -76,9 +90,9 @@ rejects (`small_order_r_component`). Cases that need a key other than the
 file's carry it in a new optional `public_key_hex` field. Every earlier case
 is byte-identical.
 
-**A size bound on tokens.** The `-01` draft requires decoders to bound input
-before parsing but names no number; the revision being prepared for
-submission sets it. A token longer than 3072 octets is malformed and is
+**A size bound on tokens.** The `-01` draft bounded the SWORN command
+line at 4096 octets but set no bound on the token itself; it now sets
+one. A token longer than 3072 octets is malformed and is
 rejected before any CBOR decoding; the longest SWORN command line (4096
 octets) carries at most 3066 octets of token. Two cases are appended, both validly signed and differing only
 in length: `token_at_size_cap` (3072 octets, a pass) and
